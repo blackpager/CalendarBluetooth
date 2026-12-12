@@ -21,9 +21,9 @@ android {
         if (ksPath != null && file(ksPath).exists()) {
             create("stable") {
                 storeFile = file(ksPath)
-                storePassword = System.getenv("SIGNING_STORE_PASSWORD") ?: "calbt"
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD") ?: "calbtkey"
                 keyAlias = System.getenv("SIGNING_KEY_ALIAS") ?: "calbt"
-                keyPassword = System.getenv("SIGNING_KEY_PASSWORD") ?: "calbt"
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD") ?: "calbtkey"
             }
         }
     }

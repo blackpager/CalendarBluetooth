@@ -51,7 +51,7 @@ jobs:
           elif [ ! -f "$KS" ]; then
             keytool -genkeypair -v -keystore "$KS" -storetype JKS -alias calbt \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass calbt -keypass calbt -dname "CN=Calendar Bluetooth"
+              -storepass calbtkey -keypass calbtkey -dname "CN=Calendar Bluetooth"
           fi
           echo "SIGNING_KEYSTORE=$KS" >> "$GITHUB_ENV"
 
