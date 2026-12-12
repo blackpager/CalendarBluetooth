@@ -1,0 +1,73 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      HAS_SECRET: ${{ secrets.SIGNING_KEYSTORE_B64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      # Same signing key every build, so a new APK installs over the old one.
+      # Preferred: repo secret SIGNING_KEYSTORE_B64 (base64 of a .jks). Otherwise a key is generated
+      # once and kept in the Actions cache (GitHub drops caches unused for 7 days).
+      - name: Restore cached signing key
+        id: kscache
+        if: ${{ env.HAS_SECRET != 'true' }}
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/signing.jks
+          key: calbt-signing-key-v1
+
+      - name: Prepare signing key
+        env:
+          KS_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          KS="$RUNNER_TEMP/signing.jks"
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$KS"
+          elif [ ! -f "$KS" ]; then
+            keytool -genkeypair -v -keystore "$KS" -storetype JKS -alias calbt \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass calbt -keypass calbt -dname "CN=Calendar Bluetooth"
+          fi
+          echo "SIGNING_KEYSTORE=$KS" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        run: gradle --no-daemon assembleRelease
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk CalendarBluetooth.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CalendarBluetooth-apk
+          path: CalendarBluetooth.apk
+
+      - name: Publish to the "apk-latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest CalendarBluetooth.apk \
+            --title "Calendar Bluetooth APK (build ${{ github.run_number }})" \
+            --notes "Built from ${{ github.sha }}. Download CalendarBluetooth.apk on your Android phone and open it to install."
